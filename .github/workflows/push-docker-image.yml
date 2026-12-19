@@ -95,10 +95,14 @@ jobs:
             echo "BRANCH=$BRANCH" >> "$GITHUB_ENV"
           fi
 
+          SUFFIX="johoja12"
           FORK_VERSION="${{ inputs.fork_version }}"
           if [ -z "$FORK_VERSION" ]; then
             TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0.0")
             FORK_VERSION="${TAG#v}"
+          fi
+          if [[ "$FORK_VERSION" != *"-${SUFFIX}" && "$FORK_VERSION" != *"-${SUFFIX}."* ]]; then
+            FORK_VERSION="${FORK_VERSION}-${SUFFIX}"
           fi
           UPSTREAM_VERSION="${FORK_VERSION%%-*}"
 
