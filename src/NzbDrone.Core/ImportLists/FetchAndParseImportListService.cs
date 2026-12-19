@@ -43,9 +43,6 @@ namespace NzbDrone.Core.ImportLists
 
             _logger.Debug("Available import lists {0}", importLists.Count);
 
-            var taskList = new List<Task>();
-            var taskFactory = new TaskFactory(TaskCreationOptions.LongRunning, TaskContinuationOptions.None);
-
             foreach (var importList in importLists)
             {
                 var importListLocal = importList;
@@ -62,38 +59,31 @@ namespace NzbDrone.Core.ImportLists
                     }
                 }
 
-                var task = taskFactory.StartNew(() =>
-                     {
-                         try
-                         {
-                             var fetchResult = importListLocal.Fetch();
-                             var importListReports = fetchResult.Series;
+                try
+                {
+                    var fetchResult = importListLocal.Fetch();
+                    var importListReports = fetchResult.Series;
 
-                             lock (result)
-                             {
-                                 _logger.Debug("Found {0} reports from {1} ({2})", importListReports.Count, importList.Name, importListLocal.Definition.Name);
+                    lock (result)
+                    {
+                        _logger.Debug("Found {0} reports from {1} ({2})", importListReports.Count, importList.Name, importListLocal.Definition.Name);
 
-                                 if (!fetchResult.AnyFailure)
-                                 {
-                                     importListReports.ForEach(s => s.ImportListId = importList.Definition.Id);
-                                     result.Series.AddRange(importListReports);
-                                     var removed = _importListItemService.SyncSeriesForList(importListReports, importList.Definition.Id);
-                                     _importListStatusService.UpdateListSyncStatus(importList.Definition.Id, removed > 0);
-                                 }
+                        if (!fetchResult.AnyFailure)
+                        {
+                            importListReports.ForEach(s => s.ImportListId = importList.Definition.Id);
+                            result.Series.AddRange(importListReports);
+                            var removed = _importListItemService.SyncSeriesForList(importListReports, importList.Definition.Id);
+                            _importListStatusService.UpdateListSyncStatus(importList.Definition.Id, removed > 0);
+                        }
 
-                                 result.AnyFailure |= fetchResult.AnyFailure;
-                             }
-                         }
-                         catch (Exception e)
-                         {
-                             _logger.Error(e, "Error during Import List Sync of {0} ({1})", importList.Name, importListLocal.Definition.Name);
-                         }
-                     }).LogExceptions();
-
-                taskList.Add(task);
+                        result.AnyFailure |= fetchResult.AnyFailure;
+                    }
+                }
+                catch (Exception e)
+                {
+                    _logger.Error(e, "Error during Import List Sync of {0} ({1})", importList.Name, importListLocal.Definition.Name);
+                }
             }
-
-            Task.WaitAll(taskList.ToArray());
 
             result.Series = result.Series.DistinctBy(r => new { r.TvdbId, r.ImdbId, r.Title }).ToList();
 

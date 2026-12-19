@@ -26,6 +26,7 @@ namespace NzbDrone.Core.Messaging.Commands
         public virtual string CompletionMessage => null;
         public virtual bool RequiresDiskAccess => false;
         public virtual bool IsExclusive => false;
+        public virtual bool IsTypeExclusive => false;
         public virtual bool IsLongRunning => false;
         public virtual bool BypassQueueLimit => false;
 

@@ -20,6 +20,50 @@ namespace NzbDrone.Core.Test.ImportListTests
         }
 
         [Test]
+        public void should_not_update_unchanged_existing_item()
+        {
+            var existingItem = new ImportListItemInfo
+            {
+                Id = 1,
+                ImportListId = 1,
+                Title = "Test Show",
+                Year = 2024,
+                TvdbId = 6,
+                ImdbId = "tt123",
+                TmdbId = 7,
+                MalId = 8,
+                AniListId = 9,
+                ReleaseDate = new System.DateTime(2024, 1, 2, 3, 4, 5, System.DateTimeKind.Utc)
+            };
+
+            var incomingItem = new ImportListItemInfo
+            {
+                ImportListId = 1,
+                Title = existingItem.Title,
+                Year = existingItem.Year,
+                TvdbId = existingItem.TvdbId,
+                ImdbId = existingItem.ImdbId,
+                TmdbId = existingItem.TmdbId,
+                MalId = existingItem.MalId,
+                AniListId = existingItem.AniListId,
+                ReleaseDate = existingItem.ReleaseDate
+            };
+
+            GivenExisting(new List<ImportListItemInfo> { existingItem });
+
+            var numDeleted = Subject.SyncSeriesForList(new List<ImportListItemInfo> { incomingItem }, 1);
+
+            numDeleted.Should().Be(0);
+
+            Mocker.GetMock<IImportListItemRepository>()
+                .Verify(v => v.InsertMany(It.IsAny<List<ImportListItemInfo>>()), Times.Never());
+            Mocker.GetMock<IImportListItemRepository>()
+                .Verify(v => v.UpdateMany(It.IsAny<List<ImportListItemInfo>>()), Times.Never());
+            Mocker.GetMock<IImportListItemRepository>()
+                .Verify(v => v.DeleteMany(It.IsAny<List<ImportListItemInfo>>()), Times.Never());
+        }
+
+        [Test]
         public void should_insert_new_update_existing_and_delete_missing_based_on_tvdb_id()
         {
             var existing = Builder<ImportListItemInfo>.CreateListOfSize(2)
@@ -49,6 +93,7 @@ namespace NzbDrone.Core.Test.ImportListTests
                 .With(s => s.TmdbId = 0)
                 .With(s => s.MalId = 0)
                 .With(s => s.AniListId = 0)
+                .With(s => s.Title = "Updated Title")
                 .Build();
 
             GivenExisting(existing);
@@ -98,6 +143,7 @@ namespace NzbDrone.Core.Test.ImportListTests
                 .With(s => s.TmdbId = 6)
                 .With(s => s.MalId = 0)
                 .With(s => s.AniListId = 0)
+                .With(s => s.Title = "Updated Title")
                 .Build();
 
             GivenExisting(existing);
@@ -147,6 +193,7 @@ namespace NzbDrone.Core.Test.ImportListTests
                 .With(s => s.TmdbId = 6)
                 .With(s => s.MalId = 0)
                 .With(s => s.AniListId = 0)
+                .With(s => s.Title = "Updated Title")
                 .Build();
 
             GivenExisting(existing);
@@ -196,6 +243,7 @@ namespace NzbDrone.Core.Test.ImportListTests
                 .With(s => s.TmdbId = 0)
                 .With(s => s.MalId = 6)
                 .With(s => s.AniListId = 0)
+                .With(s => s.Title = "Updated Title")
                 .Build();
 
             GivenExisting(existing);
@@ -245,6 +293,7 @@ namespace NzbDrone.Core.Test.ImportListTests
                 .With(s => s.TmdbId = 0)
                 .With(s => s.MalId = 0)
                 .With(s => s.AniListId = 6)
+                .With(s => s.Title = "Updated Title")
                 .Build();
 
             GivenExisting(existing);

@@ -42,21 +42,42 @@ namespace NzbDrone.Core.ImportLists.ImportListItems
 
                 // Remove so we'll only be left with items to remove at the end
                 existingListSeries.Remove(existingItem);
-                toUpdate.Add(existingItem);
 
-                existingItem.Title = item.Title;
-                existingItem.Year = item.Year;
-                existingItem.TvdbId = item.TvdbId;
-                existingItem.ImdbId = item.ImdbId;
-                existingItem.TmdbId = item.TmdbId;
-                existingItem.MalId = item.MalId;
-                existingItem.AniListId = item.AniListId;
-                existingItem.ReleaseDate = item.ReleaseDate;
+                if (existingItem.Title != item.Title ||
+                    existingItem.Year != item.Year ||
+                    existingItem.TvdbId != item.TvdbId ||
+                    existingItem.ImdbId != item.ImdbId ||
+                    existingItem.TmdbId != item.TmdbId ||
+                    existingItem.MalId != item.MalId ||
+                    existingItem.AniListId != item.AniListId ||
+                    existingItem.ReleaseDate != item.ReleaseDate)
+                {
+                    existingItem.Title = item.Title;
+                    existingItem.Year = item.Year;
+                    existingItem.TvdbId = item.TvdbId;
+                    existingItem.ImdbId = item.ImdbId;
+                    existingItem.TmdbId = item.TmdbId;
+                    existingItem.MalId = item.MalId;
+                    existingItem.AniListId = item.AniListId;
+                    existingItem.ReleaseDate = item.ReleaseDate;
+                    toUpdate.Add(existingItem);
+                }
             });
 
-            _importListItemRepository.InsertMany(toAdd);
-            _importListItemRepository.UpdateMany(toUpdate);
-            _importListItemRepository.DeleteMany(existingListSeries);
+            if (toAdd.Any())
+            {
+                _importListItemRepository.InsertMany(toAdd);
+            }
+
+            if (toUpdate.Any())
+            {
+                _importListItemRepository.UpdateMany(toUpdate);
+            }
+
+            if (existingListSeries.Any())
+            {
+                _importListItemRepository.DeleteMany(existingListSeries);
+            }
 
             return existingListSeries.Count;
         }

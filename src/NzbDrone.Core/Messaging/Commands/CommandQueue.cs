@@ -146,7 +146,18 @@ namespace NzbDrone.Core.Messaging.Commands
             }
         }
 
-        private bool TryGet(out CommandModel item)
+        public void WaitForExclusiveCommandToComplete()
+        {
+            lock (_mutex)
+            {
+                while (_items.Any(c => c.Status == CommandStatus.Started && c.Body.IsExclusive))
+                {
+                    Monitor.Wait(_mutex);
+                }
+            }
+        }
+
+        public bool TryGet(out CommandModel item)
         {
             var rval = true;
             item = default(CommandModel);
@@ -182,33 +193,30 @@ namespace NzbDrone.Core.Messaging.Commands
                         }
                     }
 
-                    var localItem = _items.Where(c =>
-                                          {
-                                              // If an executing command requires disk access don't return a command that
-                                              // requires disk access. A lower priority or later queued task could be returned
-                                              // instead, but that will allow other tasks to execute while waiting for disk access.
-                                              if (startedCommands.Any(x => x.Body.RequiresDiskAccess))
-                                              {
-                                                  return c.Status == CommandStatus.Queued &&
-                                                         !c.Body.RequiresDiskAccess;
-                                              }
+                    var exclusiveTypes = startedCommands.Where(x => x.Body.IsTypeExclusive)
+                        .Select(x => x.Body.Name)
+                        .ToList();
 
-                                              // If an executing command is long running then skip any exclusive commands until
-                                              // they complete. A lower priority or later queued task could be returned
-                                              // instead, but that will allow other tasks to execute while waiting for exclusive
-                                              // execution.
+                    var queuedCommands = _items.Where(c => c.Status == CommandStatus.Queued);
 
-                                              if (startedCommands.Any(x => x.Body.IsLongRunning))
-                                              {
-                                                  return c.Status == CommandStatus.Queued &&
-                                                         !c.Body.IsExclusive;
-                                              }
+                    if (startedCommands.Any(x => x.Body.RequiresDiskAccess))
+                    {
+                        queuedCommands = queuedCommands.Where(c => !c.Body.RequiresDiskAccess);
+                    }
 
-                                              return c.Status == CommandStatus.Queued;
-                                          })
-                                          .OrderByDescending(c => c.Priority)
-                                          .ThenBy(c => c.QueuedAt)
-                                          .FirstOrDefault();
+                    if (startedCommands.Any(x => x.Body.IsTypeExclusive))
+                    {
+                        queuedCommands = queuedCommands.Where(c => !exclusiveTypes.Any(x => x == c.Body.Name));
+                    }
+
+                    if (startedCommands.Any(x => x.Body.IsLongRunning))
+                    {
+                        queuedCommands = queuedCommands.Where(c => !c.Body.IsExclusive);
+                    }
+
+                    var localItem = queuedCommands.OrderByDescending(c => c.Priority)
+                        .ThenBy(c => c.QueuedAt)
+                        .FirstOrDefault();
 
                     // Nothing queued that meets the requirements
                     if (localItem == null)

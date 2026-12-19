@@ -333,7 +333,11 @@ namespace NzbDrone.Core.ImportLists
                 }
             }
 
-            _seriesService.UpdateSeries(seriesToUpdate, true);
+            if (seriesToUpdate.Any())
+            {
+                _seriesService.UpdateSeries(seriesToUpdate, true);
+            }
+
             _importListStatusService.MarkListsAsCleaned();
         }
 
