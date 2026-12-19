@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using FizzWare.NBuilder;
 using FluentAssertions;
+using Moq;
 using NUnit.Framework;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Core.Jobs;
@@ -307,9 +308,10 @@ namespace NzbDrone.Core.Test.Datastore
             using var releaseFirst = new ManualResetEventSlim();
             using var secondEntered = new ManualResetEventSlim();
 
-            var database = Mocker.Resolve<IMainDatabase>();
+            var database = new Mock<IDatabase>();
+            database.Setup(d => d.DatabaseType).Returns(DatabaseType.SQLite);
 
-            var first = Task.Run(() => SqliteWriteCoordinator.Execute(database, () =>
+            var first = Task.Run(() => SqliteWriteCoordinator.Execute(database.Object, () =>
             {
                 firstEntered.Set();
                 releaseFirst.Wait();
@@ -317,7 +319,7 @@ namespace NzbDrone.Core.Test.Datastore
 
             firstEntered.Wait();
 
-            var second = Task.Run(() => SqliteWriteCoordinator.Execute(database, secondEntered.Set));
+            var second = Task.Run(() => SqliteWriteCoordinator.Execute(database.Object, secondEntered.Set));
 
             secondEntered.Wait(TimeSpan.FromMilliseconds(100)).Should().BeFalse();
 
